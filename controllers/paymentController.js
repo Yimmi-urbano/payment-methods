@@ -1,6 +1,7 @@
 const { validationResult } = require('express-validator');
 const PaymentMethod = require('../models/paymentMethodModel');
-const { encryptAES, decryptAES } = require('../utils/encryption');
+const { encryptAES } = require('../utils/encryption');
+const { publicPayment, pickPayment } = require('../utils/paymentFields');
 
 const getDomainFromHeader = (req) => req.headers.domain || null;
 
@@ -23,13 +24,14 @@ exports.createPaymentMethod = async (req, res) => {
             return res.status(400).json({ error: 'El nameId ya está registrado en este dominio' });
         }
 
-        const newPayment = new PaymentMethod({ ...req.body, domain });
+        const { data, credentials } = pickPayment(req.body);
+        const newPayment = new PaymentMethod({ ...data, nameId, credentials, domain });
         await newPayment.save();
 
         res.status(201).json({ message: 'Método de pago registrado correctamente' });
 
     } catch (err) {
-        res.status(500).json({ error: 'Error al guardar el método de pago', details: err.message });
+        res.status(500).json({ error: 'Error al guardar el método de pago' });
     }
 };
 
@@ -41,18 +43,10 @@ exports.getPaymentsByDomain = async (req, res) => {
 
     try {
         const payments = await PaymentMethod.find({ domain }).select('+credentials.privateKey').lean();
-
-        const decryptedPayments = payments.map(payment => {
-            if (payment.credentials?.privateKey) {
-                payment.credentials.privateKey = decryptAES(payment.credentials.privateKey);
-            }
-            return payment;
-        });
-
-        res.json(decryptedPayments);
+        res.json(payments.map(publicPayment));
 
     } catch (err) {
-        res.status(500).json({ error: 'Error en la consulta', details: err.message });
+        res.status(500).json({ error: 'Error en la consulta' });
     }
 };
 
@@ -71,14 +65,10 @@ exports.getPaymentByNameId = async (req, res) => {
             return res.status(404).json({ error: 'Método de pago no encontrado' });
         }
 
-        if (payment.credentials?.privateKey) {
-            payment.credentials.privateKey = decryptAES(payment.credentials.privateKey);
-        }
-
-        res.json(payment);
+        res.json(publicPayment(payment));
 
     } catch (err) {
-        res.status(500).json({ error: 'Error en la consulta', details: err.message });
+        res.status(500).json({ error: 'Error en la consulta' });
     }
 };
 
@@ -95,20 +85,21 @@ exports.updatePaymentMethod = async (req, res) => {
             return res.status(400).json({ error: 'No se permite cambiar el nameId' });
         }
 
-        if (req.body.credentials?.privateKey) {
-            req.body.credentials.privateKey = encryptAES(req.body.credentials.privateKey);
-        }
+        const { data, credentials } = pickPayment(req.body);
+        if (credentials.privateKey) credentials.privateKey = encryptAES(credentials.privateKey);
+        // Clave por clave, para no borrar las que no llegan.
+        for (const [key, value] of Object.entries(credentials)) data[`credentials.${key}`] = value;
 
         const updatedPayment = await PaymentMethod.findOneAndUpdate(
             { nameId: id, domain },
-            { $set: req.body },
+            { $set: data },
             { new: true }
         );
 
-        res.json({ message: 'Método de pago actualizado correctamente', payment: updatedPayment });
+        res.json({ message: 'Método de pago actualizado correctamente', payment: publicPayment(updatedPayment) });
 
     } catch (err) {
-        res.status(500).json({ error: 'Error al actualizar el método de pago', details: err.message });
+        res.status(500).json({ error: 'Error al actualizar el método de pago' });
     }
 };
 
@@ -128,6 +119,6 @@ exports.deletePaymentMethod = async (req, res) => {
         res.json({ message: 'Método de pago eliminado correctamente' });
 
     } catch (err) {
-        res.status(500).json({ error: 'Error al eliminar el método de pago', details: err.message });
+        res.status(500).json({ error: 'Error al eliminar el método de pago' });
     }
 };
