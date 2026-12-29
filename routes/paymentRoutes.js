@@ -16,7 +16,8 @@ router.post(
     body('name').isString().notEmpty().withMessage('El nombre es obligatorio'),
     body('nameId').isString().notEmpty().withMessage('El nameId es obligatorio'),
     body('details').isObject().notEmpty().withMessage('Los detalles son obligatorios'),
-    body('credentials.privateKey').isString().notEmpty().withMessage('El privateKey es obligatorio'),
+    // Solo la pasarela de tarjetas usa clave privada.
+    body('credentials.privateKey').if(body('nameId').equals('izipay_ya')).isString().notEmpty().withMessage('El privateKey es obligatorio'),
   ],
   paymentController.createPaymentMethod
 );

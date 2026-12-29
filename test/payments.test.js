@@ -42,6 +42,9 @@ test('nunca entrega claves secretas y solo el dueño o la plataforma cambian', a
     };
     const body = { name: 'IziPay', nameId: 'izipay_ya', details: { description: 'x' }, credentials: { privateKey: 'PRIVADA', secretKey: 'SECRETA', merchantId: 'm1', publicKey: 'pub' } };
 
+    const sinClave = { name: 'IziPay', nameId: 'izipay_ya', details: { description: 'x' } };
+    assert.strictEqual((await call('POST', '', { body: sinClave, token: 'dueno' })).status, 400);
+    assert.strictEqual((await call('POST', '', { body, token: 'otro' })).status, 403);
     assert.strictEqual((await call('POST', '', { body })).status, 401);
     assert.strictEqual((await call('POST', '', { body, token: 'otro' })).status, 403);
     assert.strictEqual((await call('PUT', '/izipay_ya', { body })).status, 401);
