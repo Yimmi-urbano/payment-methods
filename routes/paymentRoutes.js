@@ -3,10 +3,15 @@ const { body } = require('express-validator');
 const paymentController = require('../controllers/paymentController');
 const tokenController = require('../controllers/createToken')
 
+const requireDomain = require('../middlewares/domain');
+const { createWriteAccess } = require('../middlewares/writeAccess');
+
 const router = express.Router();
+const canWrite = [requireDomain, createWriteAccess()];
 
 router.post(
   '/',
+  canWrite,
   [
     body('name').isString().notEmpty().withMessage('El nombre es obligatorio'),
     body('nameId').isString().notEmpty().withMessage('El nameId es obligatorio'),
@@ -19,6 +24,7 @@ router.get('/', paymentController.getPaymentsByDomain);
 
 router.put(
   '/:id',
+  canWrite,
   [
     body('name').optional().isString().withMessage('El nombre debe ser un texto válido'),
     body('details').optional().isObject().withMessage('Los detalles deben ser un objeto válido'),
@@ -30,7 +36,7 @@ router.put(
   paymentController.updatePaymentMethod
 );
 
-router.delete('/:id', paymentController.deletePaymentMethod);
+router.delete('/:id', canWrite, paymentController.deletePaymentMethod);
 router.get('/:nameId', paymentController.getPaymentByNameId);
 router.post('/token/:methodPayment',  tokenController.createToken)
 

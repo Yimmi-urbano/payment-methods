@@ -25,7 +25,6 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({
     error: {
       message: err.message || 'Error interno del servidor',
-      details: err.stack, // 📌 Muestra el stack trace en desarrollo
     },
   });
 });
